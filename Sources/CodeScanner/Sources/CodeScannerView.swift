@@ -32,6 +32,12 @@ public struct CodeScannerView: View {
         self.scannerMode = mode
     }
     
+    public init(photo: () -> Void) {
+        _barcodeData = .constant(nil)
+        _viewModel = StateObject(wrappedValue: .init(itemTypes: []))
+        scannerMode = .button
+    }
+    
     public var body: some View {
         ZStack(alignment: .topLeading) {
             PreviewView(previewLayer: viewModel.previewLayer,

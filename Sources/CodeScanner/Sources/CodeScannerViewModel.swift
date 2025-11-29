@@ -9,6 +9,34 @@
 import Combine
 import SwiftUI
 
+public enum CameraPosition {
+    case front
+    case back
+    
+    private var avCaptureDevicePosition: AVCaptureDevice.Position {
+        switch self {
+        case .front:
+            return .front
+        case .back:
+            return .back
+        }
+    }
+}
+
+public enum CameraType {
+    case wide
+    case normal
+    case telephoto
+    
+    private var avCaptureDeviceFormat: AVCaptureDevice.DeviceType {
+        switch self {
+        case .wide: return .builtInUltraWideCamera
+        case .normal: return .builtInWideAngleCamera
+        case .telephoto: return .builtInTelephotoCamera
+        }
+    }
+}
+
 @MainActor
 final class CodeScannerViewModel: NSObject, ObservableObject {
     private struct Constants {
@@ -19,16 +47,32 @@ final class CodeScannerViewModel: NSObject, ObservableObject {
     
     let itemTypes: [AVMetadataObject.ObjectType]
     let previewLayer: AVCaptureVideoPreviewLayer = AVCaptureVideoPreviewLayer()
+    
+    let position: CameraPosition
+    let cameraType: CameraType
+    
     nonisolated let session = AVCaptureSession()
     @Published var barcodeData: BarcodeValue?
     
     private var coordinator: AVCaptureDevice.RotationCoordinator?
     private var observer: NSKeyValueObservation?
     
-    init(itemTypes: [AVMetadataObject.ObjectType]) {
+    init(itemTypes: [AVMetadataObject.ObjectType],
+         position: CameraPosition = .back,
+         cameraType: CameraType = .normal) {
         self.itemTypes = itemTypes
+        self.position = position
+        self.cameraType = cameraType
         super.init()
         setup()
+    }
+    
+    init(photo: (Data) -> Void,
+         position: CameraPosition = .back,
+         cameraType: CameraType = .normal) {
+        self.itemTypes = []
+        self.position = position
+        self.cameraType = cameraType
     }
     
     private func setup() {
@@ -36,7 +80,7 @@ final class CodeScannerViewModel: NSObject, ObservableObject {
               let input = try? AVCaptureDeviceInput(device: camera),
               session.canAddInput(input) else { return }
         
-        previewLayer.videoGravity = .resizeAspectFill
+//        previewLayer.videoGravity = .resizeAspect
         
         try? camera.lockForConfiguration()
         camera.videoZoomFactor = Constants.defaultZoom
@@ -81,15 +125,19 @@ final class CodeScannerViewModel: NSObject, ObservableObject {
     }
     
     private func getCamera() -> AVCaptureDevice? {
-        let session = AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInTrueDepthCamera,
-                                                                     .builtInDualCamera,
-                                                                     .builtInWideAngleCamera,
-                                                                     .builtInTelephotoCamera,
-                                                                     .builtInTripleCamera],
+        let session = AVCaptureDevice.DiscoverySession(deviceTypes: [
+            .builtInWideAngleCamera,
+            .builtInUltraWideCamera,
+            .builtInTelephotoCamera
+        ],
                                                        mediaType: .video,
-                                                       position: .back)
-                
-        return session.devices.first
+                                                       position: .front)
+        
+        for device in session.devices {
+            print("RCS Have Devices \(device.localizedName):\(device.videoZoomFactor):\(device.activeFormat.isSmartFramingSupported)")
+        }
+      
+        return session.devices.last
     }
     
     private func observeOrientation(from coordinator: AVCaptureDevice.RotationCoordinator) {
